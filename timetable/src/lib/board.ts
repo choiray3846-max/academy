@@ -58,11 +58,6 @@ export function blockCount(week: WeekBoard, settings: Settings): number {
   return weekMode(week, settings) === 'vacation' ? VACATION_BLOCKS : TERM_BLOCKS;
 }
 
-/** 방학엔 A교시 뒤에 점심시간이 있다. 그 교시 번호(없으면 null) */
-export function lunchAfterBlock(week: WeekBoard, settings: Settings): number | null {
-  return weekMode(week, settings) === 'vacation' ? 0 : null;
-}
-
 /** 요일 기본 교시 시간. 학기: 평일/토·일 구분, 방학: 요일 구분 없이 방학 시간 */
 export function defaultTimesFor(settings: Settings, dayIndex: number, mode: ScheduleMode = 'term'): string[] {
   if (mode === 'vacation') return padTimes(settings.vacationTimes ?? [], VACATION_BLOCKS);

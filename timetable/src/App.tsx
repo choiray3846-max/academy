@@ -16,7 +16,6 @@ import {
   findConflicts,
   isDayClosed,
   isWeekEmpty,
-  lunchAfterBlock,
   shownDays,
   weekMode,
   studentSubjectWeekCounts,
@@ -608,7 +607,6 @@ export default function App() {
             <DayGrid
               day={week.days[dayIndex]}
               times={times}
-              lunchAfter={lunchAfterBlock(week, data.settings)}
               closedNote={isDayClosed(week, dayIndex) ? (week.daySettings?.[dayIndex]?.note ?? '') : undefined}
               highlightId={highlightId}
               students={data.students}

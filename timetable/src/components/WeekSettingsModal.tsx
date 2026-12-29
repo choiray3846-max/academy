@@ -76,7 +76,7 @@ export function WeekSettingsModal({
         </label>
         <label className="ws-check">
           <input type="radio" name="ws-mode" checked={mode === 'vacation'} onChange={() => onChangeMode(defaultMode === 'vacation' ? undefined : 'vacation')} />
-          방학 (A·B·C·D 4교시, A 뒤 점심시간)
+          방학 (A·B·C·D 4교시)
         </label>
         <small>
           기본값은 {defaultMode === 'vacation' ? '방학' : '학기'}

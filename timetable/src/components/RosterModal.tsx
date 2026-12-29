@@ -350,7 +350,7 @@ export function RosterModal({
               style={{ width: 260 }}
             >
               <option value="term">학기 (A·B·C 3교시)</option>
-              <option value="vacation">방학 (A·B·C·D 4교시, A 뒤 점심시간)</option>
+              <option value="vacation">방학 (A·B·C·D 4교시)</option>
             </select>
             <p className="hint" style={{ margin: '4px 0 0' }}>
               모든 주에 적용되는 기본값입니다. 특정 주만 다르면 시간표 화면의 [운영 설정]에서 그 주만 바꿀 수 있습니다.

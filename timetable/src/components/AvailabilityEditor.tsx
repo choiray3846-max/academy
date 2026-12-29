@@ -110,7 +110,7 @@ export function AvailabilityEditor({
       </table>
       <p className="hint">
         {mode === 'vacation'
-          ? '방학 시간표(A~D) 기준입니다. A 뒤에 점심시간이 있습니다.'
+          ? '방학 시간표(A~D) 기준입니다.'
           : `토·일요일 시간대: A ${saturdayTimes[0]} · B ${saturdayTimes[1]} · C ${saturdayTimes[2]}.`}{' '}
         일요일은 운영 설정에서 연 주에만 배정됩니다.
         요일 글자를 누르면 그 요일 전체가 선택/해제됩니다.

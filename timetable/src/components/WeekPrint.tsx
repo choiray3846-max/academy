@@ -1,7 +1,7 @@
 import type { Manager, Settings, Student, Teacher, WeekBoard } from '../types';
 import { BLOCK_NAMES, compareStudents, DAY_LABELS, SEATS_PER_GROUP, studentEnrollments } from '../types';
 import { addDays, longDayLabel } from '../lib/date';
-import { blockCount, isDayClosed, lunchAfterBlock, shownDays, timesFor } from '../lib/board';
+import { blockCount, isDayClosed, shownDays, timesFor } from '../lib/board';
 
 interface WeekPrintProps {
   week: WeekBoard;
@@ -40,7 +40,6 @@ export function WeekPrint({
   const activeTeachers = teachers.filter((t) => !t.archived);
   const activeStudents = students.filter((s) => !s.archived).sort(compareStudents);
   const nBlocks = blockCount(week, settings);
-  const lunchAfter = lunchAfterBlock(week, settings);
 
   return (
     <div className="week-print">
@@ -71,8 +70,8 @@ export function WeekPrint({
               </tr>
             </thead>
             <tbody>
-              {day.blocks.slice(0, nBlocks).map((block, b) => [
-                ...block.groups.map((group, g) =>
+              {day.blocks.slice(0, nBlocks).map((block, b) =>
+                block.groups.map((group, g) =>
                   group.seats.map((seat, s) => {
                     const seatNo = g * SEATS_PER_GROUP + s + 1;
                     const student = seat.studentId ? studentById.get(seat.studentId) : undefined;
@@ -164,12 +163,7 @@ export function WeekPrint({
                     );
                   }),
                 ),
-                lunchAfter === b ? (
-                  <tr key={`lunch-${b}`} className="wp-lunch">
-                    <td colSpan={7}>점심시간</td>
-                  </tr>
-                ) : null,
-              ])}
+              )}
             </tbody>
           </table>
         );
