@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import type { DaySetting, Settings, Student, Teacher, WeekBoard } from '../types';
-import { BLOCKS_PER_DAY, DAYS_PER_WEEK, DAY_LABELS, BLOCK_NAMES, SUNDAY, compareStudents, slotKey } from '../types';
+import type { DaySetting, ScheduleMode, Settings, Student, Teacher, WeekBoard } from '../types';
+import { DAYS_PER_WEEK, DAY_LABELS, BLOCK_NAMES, SUNDAY, compareStudents, slotKey } from '../types';
 import { addDays, shortDate, weekTitle } from '../lib/date';
-import { defaultTimesFor, isDayClosed, shownDays, timesFor, weekAvailability } from '../lib/board';
+import { blockCount, isDayClosed, shownDays, timesFor, weekAvailability, weekMode } from '../lib/board';
 import { Modal } from './Modal';
 
 interface WeekSettingsModalProps {
@@ -16,6 +16,8 @@ interface WeekSettingsModalProps {
   teachers: Teacher[];
   /** 이번 주만 쓰는 가능 시간. undefined면 명단 기본값으로 되돌린다 */
   onSetAvailability: (personId: string, next: string[] | undefined) => void;
+  /** 이번 주 시간표 종류 변경. undefined면 전체 기본값을 따른다 */
+  onChangeMode: (mode: ScheduleMode | undefined) => void;
   onClose: () => void;
 }
 
@@ -34,9 +36,13 @@ export function WeekSettingsModal({
   students,
   teachers,
   onSetAvailability,
+  onChangeMode,
   onClose,
 }: WeekSettingsModalProps) {
   const daySettings = week.daySettings ?? {};
+  const mode = weekMode(week, settings);
+  const nBlocks = blockCount(week, settings);
+  const defaultMode: ScheduleMode = settings.scheduleMode ?? 'term';
   const [tab, setTab] = useState<Tab>('days');
   const changedCount = Object.keys(week.availability ?? {}).length;
 
@@ -62,6 +68,21 @@ export function WeekSettingsModal({
       </div>
       {tab === 'days' && (
       <>
+      <div className="ws-mode">
+        <span className="ws-mode-label">이번 주 시간표</span>
+        <label className="ws-check">
+          <input type="radio" name="ws-mode" checked={mode === 'term'} onChange={() => onChangeMode(defaultMode === 'term' ? undefined : 'term')} />
+          학기 (A·B·C 3교시)
+        </label>
+        <label className="ws-check">
+          <input type="radio" name="ws-mode" checked={mode === 'vacation'} onChange={() => onChangeMode(defaultMode === 'vacation' ? undefined : 'vacation')} />
+          방학 (A·B·C·D 4교시, A 뒤 점심시간)
+        </label>
+        <small>
+          기본값은 {defaultMode === 'vacation' ? '방학' : '학기'}
+          {week.mode && week.mode !== defaultMode ? ' · 이번 주만 다르게 설정됨' : ''}. 기본값과 방학 시간은 [명단·설정 → 설정]에서 바꿉니다.
+        </small>
+      </div>
       <p className="hint" style={{ marginTop: 0 }}>
         이 설정은 <b>이번 주에만</b> 적용됩니다. 휴원으로 표시한 날은 자동 배치에서 제외되고 화면·인쇄·엑셀에 휴원으로 표시됩니다.
         교시 시간을 바꾸면 그날만 다른 시간대로 운영합니다 (예: 연휴 중 토요일 시간대로).
@@ -74,18 +95,17 @@ export function WeekSettingsModal({
             <th>요일</th>
             <th>휴원 / 운영</th>
             <th>메모</th>
-            <th>{BLOCK_NAMES[0]}교시</th>
-            <th>{BLOCK_NAMES[1]}교시</th>
-            <th>{BLOCK_NAMES[2]}교시</th>
+            {Array.from({ length: nBlocks }, (_, b) => (
+              <th key={b}>{BLOCK_NAMES[b]}교시</th>
+            ))}
             <th></th>
           </tr>
         </thead>
         <tbody>
           {Array.from({ length: DAYS_PER_WEEK }, (_, d) => {
             const ds = daySettings[d] ?? {};
-            const baseTimes = defaultTimesFor(settings, d);
-            const times = ds.times ?? baseTimes;
-            const customized = Boolean(ds.times);
+            const times = timesFor(week, settings, d);
+            const customized = ds.times?.length === nBlocks;
             const seats = seatCount(d);
             const closed = isDayClosed(week, d);
             const isSunday = d === SUNDAY;
@@ -134,13 +154,15 @@ export function WeekSettingsModal({
                 <td className="ws-actions">
                   {!closed && (
                     <>
-                      <button
-                        className="mini"
-                        title="토요일 시간대로"
-                        onClick={() => onChange(d, { times: [...settings.saturdayTimes] })}
-                      >
-                        토요일 시간
-                      </button>
+                      {mode === 'term' && (
+                        <button
+                          className="mini"
+                          title="토요일 시간대로"
+                          onClick={() => onChange(d, { times: [...settings.saturdayTimes] })}
+                        >
+                          토요일 시간
+                        </button>
+                      )}
                       {customized && (
                         <button className="mini" onClick={() => onChange(d, { times: undefined })}>
                           기본으로
@@ -195,6 +217,7 @@ interface WeekAvailabilityTableProps {
  */
 function WeekAvailabilityTable({ kind, people, week, settings, onSet }: WeekAvailabilityTableProps) {
   const days = shownDays(week);
+  const nBlocks = blockCount(week, settings);
   const overrides = week.availability ?? {};
   const label = kind === 'teacher' ? '강사' : '학생';
 
@@ -206,7 +229,7 @@ function WeekAvailabilityTable({ kind, people, week, settings, onSet }: WeekAvai
   }
 
   function clearDayForAll(d: number) {
-    const keys = Array.from({ length: BLOCKS_PER_DAY }, (_, b) => slotKey(d, b));
+    const keys = Array.from({ length: nBlocks }, (_, b) => slotKey(d, b));
     for (const p of people) {
       const cur = weekAvailability(week, p);
       const next = cur.filter((k) => !keys.includes(k));
@@ -266,7 +289,7 @@ function WeekAvailabilityTable({ kind, people, week, settings, onSet }: WeekAvai
                     return (
                       <td key={d} className={closed ? 'wa-closed' : ''}>
                         <div className="wa-chips">
-                          {BLOCK_NAMES.map((name, b) => {
+                          {BLOCK_NAMES.slice(0, nBlocks).map((name, b) => {
                             const key = slotKey(d, b);
                             const on = set.has(key);
                             return (

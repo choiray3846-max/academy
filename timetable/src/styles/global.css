@@ -780,3 +780,16 @@ td .wp-select { min-width: 56px; }
   background: #f59f00; margin-left: 5px; vertical-align: middle;
 }
 @media print { .ss-wrap { display: none !important; } .week-print tr.hit td { background: transparent !important; } }
+
+/* 방학 시간표: 점심시간 구분, 시간표 종류 선택 */
+.lunch-divider {
+  margin: 8px 0 0; padding: 6px; text-align: center; font-size: 12.5px; font-weight: 700; letter-spacing: 1px;
+  color: #8a5a00; background: repeating-linear-gradient(135deg, #fff4d6 0 8px, #ffe9b3 8px 16px); border-radius: 6px;
+}
+.week-print tr.wp-lunch td {
+  text-align: center; font-size: 11px; font-weight: 700; letter-spacing: 1px; color: #8a5a00;
+  background: #fff4d6; padding: 2px 4px; border-top: 2px solid #e0b24a; border-bottom: 2px solid #e0b24a;
+}
+.ws-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 10px; margin-bottom: 8px; background: var(--bg-2); border-radius: 8px; font-size: 13px; }
+.ws-mode-label { font-weight: 700; }
+.ws-mode small { flex-basis: 100%; color: var(--text-3); }

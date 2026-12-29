@@ -1,6 +1,5 @@
 import type { Student, Teacher, TimetableData, WeekBoard } from '../types';
 import {
-  BLOCKS_PER_DAY,
   DAYS_PER_WEEK,
   DAY_LABELS,
   BLOCK_NAMES,
@@ -10,7 +9,7 @@ import {
   studentEnrollments,
   teacherSubjects,
 } from '../types';
-import { isDayClosed, studentSubjectWeekCounts } from './board';
+import { blockCount, isDayClosed, studentSubjectWeekCounts } from './board';
 
 export interface FillResult {
   week: WeekBoard;
@@ -42,6 +41,8 @@ export interface FillResult {
  */
 export function autoFill(data: TimetableData, week: WeekBoard): FillResult {
   const draft = structuredClone(week);
+  /** 이번 주 교시 수 (학기 3 / 방학 4). 그 밖의 교시는 쓰지 않는다 */
+  const nBlocks = blockCount(week, data.settings);
   /** 이번 주 휴원 요일 — 자동 배치·이동·강사 교체 모두에서 제외 */
   const closedDays = new Set<number>(
     Array.from({ length: DAYS_PER_WEEK }, (_, d) => d).filter((d) => isDayClosed(draft, d)),
@@ -269,7 +270,7 @@ export function autoFill(data: TimetableData, week: WeekBoard): FillResult {
 
     for (const key of st.availability ?? []) {
       const [d, b] = key.split('-').map(Number);
-      if (!(d >= 0 && d < DAYS_PER_WEEK && b >= 0 && b < BLOCKS_PER_DAY)) continue;
+      if (!(d >= 0 && d < DAYS_PER_WEEK && b >= 0 && b < nBlocks)) continue;
       if (closedDays.has(d)) continue; // 휴원일
       if (studentInBlock(d, b, st.id)) continue;
       if (studentDayCount(d, st.id) >= MAX_SESSIONS_PER_DAY) continue; // 하루 최대 횟수 제한
@@ -372,7 +373,7 @@ export function autoFill(data: TimetableData, week: WeekBoard): FillResult {
     let allCapped = true;
     for (const key of st.availability ?? []) {
       const [d, b] = key.split('-').map(Number);
-      if (!(d >= 0 && d < DAYS_PER_WEEK && b >= 0 && b < BLOCKS_PER_DAY)) continue;
+      if (!(d >= 0 && d < DAYS_PER_WEEK && b >= 0 && b < nBlocks)) continue;
       if (closedDays.has(d)) continue; // 휴원일
       if (studentInBlock(d, b, st.id)) continue;
       if (studentDayCount(d, st.id) < MAX_SESSIONS_PER_DAY) allCapped = false;
@@ -455,7 +456,7 @@ export function autoFill(data: TimetableData, week: WeekBoard): FillResult {
     while (mergedMoved && mergeGuard++ < 100) {
       mergedMoved = false;
     for (let d = 0; d < DAYS_PER_WEEK && !mergedMoved; d++) {
-      for (let b = 0; b < BLOCKS_PER_DAY && !mergedMoved; b++) {
+      for (let b = 0; b < nBlocks && !mergedMoved; b++) {
         const block = draft.days[d].blocks[b];
         for (let g = 0; g < block.groups.length && !mergedMoved; g++) {
           const group = block.groups[g];
@@ -474,7 +475,7 @@ export function autoFill(data: TimetableData, week: WeekBoard): FillResult {
           let target: { d2: number; b2: number; g2: number; score: number } | null = null;
           for (const key of st.availability ?? []) {
             const [d2, b2] = key.split('-').map(Number);
-            if (!(d2 >= 0 && d2 < DAYS_PER_WEEK && b2 >= 0 && b2 < BLOCKS_PER_DAY)) continue;
+            if (!(d2 >= 0 && d2 < DAYS_PER_WEEK && b2 >= 0 && b2 < nBlocks)) continue;
             if (closedDays.has(d2)) continue; // 휴원일
             if (d2 === d && b2 === b) continue;
             if (studentInBlock(d2, b2, st.id)) continue;
@@ -530,7 +531,7 @@ export function autoFill(data: TimetableData, week: WeekBoard): FillResult {
     while (moved && guard2++ < 50) {
       moved = false;
       for (let d = 0; d < DAYS_PER_WEEK && !moved; d++) {
-        for (let b = 0; b < BLOCKS_PER_DAY && !moved; b++) {
+        for (let b = 0; b < nBlocks && !moved; b++) {
           const block = draft.days[d].blocks[b];
           for (let g = 0; g < block.groups.length && !moved; g++) {
             const group = block.groups[g];
@@ -551,7 +552,7 @@ export function autoFill(data: TimetableData, week: WeekBoard): FillResult {
             let target: { d2: number; b2: number; g2: number; teacherId: string; score: number } | null = null;
             for (const key of st.availability ?? []) {
               const [d2, b2] = key.split('-').map(Number);
-              if (!(d2 >= 0 && d2 < DAYS_PER_WEEK && b2 >= 0 && b2 < BLOCKS_PER_DAY)) continue;
+              if (!(d2 >= 0 && d2 < DAYS_PER_WEEK && b2 >= 0 && b2 < nBlocks)) continue;
               if (closedDays.has(d2)) continue; // 휴원일
               if (d2 === d && b2 === b) continue;
               if (studentInBlock(d2, b2, st.id)) continue;
@@ -623,7 +624,7 @@ export function autoFill(data: TimetableData, week: WeekBoard): FillResult {
       moved = false;
       for (let d = 0; d < DAYS_PER_WEEK && !moved; d++) {
         if (closedDays.has(d)) continue;
-        for (let b = 0; b < BLOCKS_PER_DAY && !moved; b++) {
+        for (let b = 0; b < nBlocks && !moved; b++) {
           const block = draft.days[d].blocks[b];
           for (let g = 0; g < block.groups.length && !moved; g++) {
             const group = block.groups[g];
@@ -638,7 +639,7 @@ export function autoFill(data: TimetableData, week: WeekBoard): FillResult {
             // 후보: 3명 수업에 앉은, 이 시간에도 가능한 학생
             let best: { d2: number; b2: number; g2: number; seat: number; score: number } | null = null;
             for (let d2 = 0; d2 < DAYS_PER_WEEK; d2++) {
-              for (let b2 = 0; b2 < BLOCKS_PER_DAY; b2++) {
+              for (let b2 = 0; b2 < nBlocks; b2++) {
                 if (d2 === d && b2 === b) continue;
                 const block2 = draft.days[d2].blocks[b2];
                 for (let g2 = 0; g2 < block2.groups.length; g2++) {
@@ -735,7 +736,7 @@ export function autoFill(data: TimetableData, week: WeekBoard): FillResult {
         if ((x.availability?.length ?? 0) === 0) continue;
         let best: { d: number; b: number; g: number; score: number } | null = null;
         for (let d = 0; d < DAYS_PER_WEEK; d++) {
-          for (let b = 0; b < BLOCKS_PER_DAY; b++) {
+          for (let b = 0; b < nBlocks; b++) {
             const block = draft.days[d].blocks[b];
             for (let g = 0; g < block.groups.length; g++) {
               const y = block.groups[g].teacherId;
@@ -760,7 +761,7 @@ export function autoFill(data: TimetableData, week: WeekBoard): FillResult {
         for (let d = 0; d < DAYS_PER_WEEK; d++) {
           if (teacherDayBlocks(d, x.id) !== 1) continue;
           let best: { b: number; g: number; score: number } | null = null;
-          for (let b = 0; b < BLOCKS_PER_DAY; b++) {
+          for (let b = 0; b < nBlocks; b++) {
             const block = draft.days[d].blocks[b];
             for (let g = 0; g < block.groups.length; g++) {
               const y = block.groups[g].teacherId;
@@ -797,7 +798,7 @@ export function autoFill(data: TimetableData, week: WeekBoard): FillResult {
         const xLoad = teacherWeekLoad(x.id);
         let best: { d: number; b: number; g: number; score: number } | null = null;
         for (let d = 0; d < DAYS_PER_WEEK; d++) {
-          for (let b = 0; b < BLOCKS_PER_DAY; b++) {
+          for (let b = 0; b < nBlocks; b++) {
             const block = draft.days[d].blocks[b];
             for (let g = 0; g < block.groups.length; g++) {
               const y = block.groups[g].teacherId;
@@ -833,7 +834,7 @@ export function autoFill(data: TimetableData, week: WeekBoard): FillResult {
   for (let d = 0; d < DAYS_PER_WEEK; d++) {
     /** 튜터별로 그날 처음 등장한 그룹 번호를 기준 자리로 삼는다 */
     const canonical = new Map<string, number>();
-    for (let b = 0; b < BLOCKS_PER_DAY; b++) {
+    for (let b = 0; b < nBlocks; b++) {
       const groups = draft.days[d].blocks[b].groups;
       const entries = groups
         .map((g, i) => ({ g, i }))
@@ -878,7 +879,7 @@ export function autoFill(data: TimetableData, week: WeekBoard): FillResult {
   // 학생이 1명뿐인 수업: 왜 다른 수업과 합쳐지지 못했는지 진단
   const singles: FillResult['singles'] = [];
   for (let d = 0; d < DAYS_PER_WEEK; d++) {
-    for (let b = 0; b < BLOCKS_PER_DAY; b++) {
+    for (let b = 0; b < nBlocks; b++) {
       for (const group of draft.days[d].blocks[b].groups) {
         if (!group.teacherId) continue;
         const seats = group.seats.filter((x) => x.studentId);
@@ -892,7 +893,7 @@ export function autoFill(data: TimetableData, week: WeekBoard): FillResult {
         let joinable = 0;
         for (const key of st.availability ?? []) {
           const [d2, b2] = key.split('-').map(Number);
-          if (!(d2 >= 0 && d2 < DAYS_PER_WEEK && b2 >= 0 && b2 < BLOCKS_PER_DAY)) continue;
+          if (!(d2 >= 0 && d2 < DAYS_PER_WEEK && b2 >= 0 && b2 < nBlocks)) continue;
           if (closedDays.has(d2) || (d2 === d && b2 === b)) continue;
           alternatives++;
           const otherSameDay = studentDayCount(d2, st.id) - (d2 === d ? 1 : 0);

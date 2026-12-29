@@ -40,7 +40,7 @@ function holidayName(k) {
 }
 
 // ---------- 시간표 (좌석 시간표 앱, 읽기 전용) ----------
-const BLOCKS = ['A', 'B', 'C'];
+const BLOCKS = ['A', 'B', 'C', 'D'];
 function mondayOf(k) { const d = parseKey(k); const dow = d.getDay(); return shiftK(k, -((dow + 6) % 7)); }
 const ttCache = {};
 /** 날짜별 시간표 요약: {has, closed, note, times[], byName: {이름: [{block, time, subject, teacher, manager, grade}]}} */
@@ -49,7 +49,8 @@ function ttFor(k) {
   const ck = k + '|' + W.timetableAt; if (ttCache[ck]) return ttCache[ck];
   const ws = mondayOf(k); const di = (parseKey(k).getDay() + 6) % 7; const wk = (T.weeks || {})[ws];
   const st = T.settings || {}; const ds = (wk && wk.daySettings && wk.daySettings[di]) || {};
-  const times = ds.times || (di === 5 ? st.saturdayTimes : st.weekdayTimes) || [];
+  const mode = (wk && wk.mode) || st.scheduleMode || 'term'; // 시간표 앱의 학기/방학 구분
+  const times = ds.times || (mode === 'vacation' ? st.vacationTimes : (di === 5 ? st.saturdayTimes : st.weekdayTimes)) || [];
   const res = { has: !!wk, closed: !!ds.closed || di === 6, note: ds.note || '', times, byName: {}, count: 0 };
   if (wk && !ds.closed) {
     const sm = {}; (T.students || []).forEach((x) => { sm[x.id] = x; });

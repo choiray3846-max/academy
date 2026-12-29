@@ -1,12 +1,11 @@
-import type { Manager, Student, Teacher, WeekBoard } from '../types';
+import type { Manager, Settings, Student, Teacher, WeekBoard } from '../types';
 import { BLOCK_NAMES, compareStudents, DAY_LABELS, SEATS_PER_GROUP, studentEnrollments } from '../types';
 import { addDays, longDayLabel } from '../lib/date';
-import { isDayClosed, shownDays } from '../lib/board';
+import { blockCount, isDayClosed, lunchAfterBlock, shownDays, timesFor } from '../lib/board';
 
 interface WeekPrintProps {
   week: WeekBoard;
-  weekdayTimes: string[];
-  saturdayTimes: string[];
+  settings: Settings;
   students: Student[];
   teachers: Teacher[];
   managers: Manager[];
@@ -25,8 +24,7 @@ interface WeekPrintProps {
  */
 export function WeekPrint({
   week,
-  weekdayTimes,
-  saturdayTimes,
+  settings,
   students,
   teachers,
   managers,
@@ -41,13 +39,15 @@ export function WeekPrint({
   const managerById = new Map(managers.map((m) => [m.id, m]));
   const activeTeachers = teachers.filter((t) => !t.archived);
   const activeStudents = students.filter((s) => !s.archived).sort(compareStudents);
+  const nBlocks = blockCount(week, settings);
+  const lunchAfter = lunchAfterBlock(week, settings);
 
   return (
     <div className="week-print">
       {shownDays(week).map((d) => {
         const day = week.days[d];
         const ds = week.daySettings?.[d];
-        const times = ds?.times ?? (d >= 5 ? saturdayTimes : weekdayTimes);
+        const times = timesFor(week, settings, d);
         const closed = isDayClosed(week, d);
         const date = addDays(week.weekStart, d);
         return (
@@ -71,8 +71,8 @@ export function WeekPrint({
               </tr>
             </thead>
             <tbody>
-              {day.blocks.map((block, b) =>
-                block.groups.map((group, g) =>
+              {day.blocks.slice(0, nBlocks).map((block, b) => [
+                ...block.groups.map((group, g) =>
                   group.seats.map((seat, s) => {
                     const seatNo = g * SEATS_PER_GROUP + s + 1;
                     const student = seat.studentId ? studentById.get(seat.studentId) : undefined;
@@ -164,7 +164,12 @@ export function WeekPrint({
                     );
                   }),
                 ),
-              )}
+                lunchAfter === b ? (
+                  <tr key={`lunch-${b}`} className="wp-lunch">
+                    <td colSpan={7}>점심시간</td>
+                  </tr>
+                ) : null,
+              ])}
             </tbody>
           </table>
         );

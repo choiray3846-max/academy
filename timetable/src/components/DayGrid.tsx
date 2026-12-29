@@ -9,6 +9,8 @@ interface DayGridProps {
   times: string[];
   /** 이번 주 이 요일이 휴원이면 표시할 안내 (메모 포함) */
   closedNote?: string;
+  /** 이 교시 뒤에 점심시간 표시 (방학: A 뒤) */
+  lunchAfter?: number | null;
   /** 검색으로 강조할 학생 */
   highlightId?: string | null;
   students: Student[];
@@ -25,6 +27,7 @@ export function DayGrid({
   day,
   times,
   closedNote,
+  lunchAfter,
   highlightId,
   students,
   teachers,
@@ -56,8 +59,8 @@ export function DayGrid({
           🚫 이 날은 <b>휴원</b>입니다{closedNote ? ` — ${closedNote}` : ''}. 자동 배치에서 제외되며, 필요하면 아래에서 직접 배정할 수 있습니다.
         </div>
       )}
-      {day.blocks.map((block, b) => (
-        <section key={b} className="block-card">
+      {day.blocks.slice(0, times.length).map((block, b) => (
+        <section key={b} className={`block-card${lunchAfter === b ? ' before-lunch' : ''}`}>
           <header className="block-head">
             <span className="block-name">{BLOCK_NAMES[b]}교시</span>
             <span className="block-time">{times[b]}</span>
@@ -144,6 +147,7 @@ export function DayGrid({
               )}
             </tbody>
           </table>
+          {lunchAfter === b && <div className="lunch-divider">점심시간</div>}
         </section>
       ))}
     </div>

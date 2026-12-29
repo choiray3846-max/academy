@@ -320,9 +320,9 @@ export function RosterModal({
             />
           </div>
           <div className="field-row">
-            {(['weekdayTimes', 'saturdayTimes'] as const).map((key) => (
+            {(['weekdayTimes', 'saturdayTimes', 'vacationTimes'] as const).map((key) => (
               <div className="field" key={key}>
-                <label>{key === 'weekdayTimes' ? '평일 교시 시간' : '토요일 교시 시간'}</label>
+                <label>{key === 'weekdayTimes' ? '평일 교시 시간 (학기)' : key === 'saturdayTimes' ? '토요일 교시 시간 (학기)' : '방학 교시 시간 (A~D)'}</label>
                 {data.settings[key].map((t, i) => (
                   <input
                     key={i}
@@ -339,6 +339,23 @@ export function RosterModal({
                 ))}
               </div>
             ))}
+          </div>
+          <div className="field">
+            <label>시간표 종류 (기본값)</label>
+            <select
+              value={data.settings.scheduleMode ?? 'term'}
+              onChange={(e) =>
+                update((prev) => ({ ...prev, settings: { ...prev.settings, scheduleMode: e.target.value as 'term' | 'vacation' } }))
+              }
+              style={{ width: 260 }}
+            >
+              <option value="term">학기 (A·B·C 3교시)</option>
+              <option value="vacation">방학 (A·B·C·D 4교시, A 뒤 점심시간)</option>
+            </select>
+            <p className="hint" style={{ margin: '4px 0 0' }}>
+              모든 주에 적용되는 기본값입니다. 특정 주만 다르면 시간표 화면의 [운영 설정]에서 그 주만 바꿀 수 있습니다.
+              방학으로 바꾸면 가능 시간 체크판에도 D교시 줄이 생깁니다.
+            </p>
           </div>
           <p className="hint">시간은 표시용 텍스트입니다. 'A 5:00~6:30'처럼 인쇄물과 화면에 그대로 나옵니다.</p>
         </>
@@ -515,6 +532,8 @@ create policy "open access" on boards
             value={person.availability ?? []}
             weekdayTimes={data.settings.weekdayTimes}
             saturdayTimes={data.settings.saturdayTimes}
+            vacationTimes={data.settings.vacationTimes}
+            mode={data.settings.scheduleMode ?? 'term'}
             onChange={(next) =>
               availTarget.kind === 'student'
                 ? patchStudent(availTarget.id, { availability: next })

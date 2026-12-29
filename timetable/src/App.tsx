@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { DaySetting, SeatAssign, TimetableData, WeekBoard } from './types';
-import { compareStudents, DAY_LABELS, DAYS_PER_WEEK, MAX_SESSIONS_PER_DAY, prefsForSubject, SUNDAY, studentEnrollments, teacherSubjects } from './types';
+import type { DaySetting, ScheduleMode, SeatAssign, TimetableData, WeekBoard } from './types';
+import { BLOCK_NAMES, compareStudents, DAY_LABELS, DAYS_PER_WEEK, MAX_SESSIONS_PER_DAY, prefsForSubject, SUNDAY, studentEnrollments, teacherSubjects } from './types';
 import { addDays, mondayOf, shortDate, today, weekTitle } from './lib/date';
 import { loadData, normalizeData, saveData } from './lib/storage';
 import {
@@ -16,7 +16,9 @@ import {
   findConflicts,
   isDayClosed,
   isWeekEmpty,
+  lunchAfterBlock,
   shownDays,
+  weekMode,
   studentSubjectWeekCounts,
   withWeekAvailability,
   studentWeekCounts,
@@ -75,6 +77,14 @@ export default function App() {
       else delete map[personId];
       if (Object.keys(map).length === 0) delete draft.availability;
       else draft.availability = map;
+    });
+  }
+
+  /** 이번 주 시간표 종류 (학기/방학). undefined면 전체 기본값을 따른다 */
+  function setWeekMode(mode: ScheduleMode | undefined) {
+    updateWeek((draft) => {
+      if (mode) draft.mode = mode;
+      else delete draft.mode;
     });
   }
 
@@ -330,7 +340,7 @@ export default function App() {
       ...prev,
       weeks: {
         ...prev.weeks,
-        [weekStart]: { ...structuredClone(prevWeek), weekStart, daySettings: week.daySettings, availability: week.availability },
+        [weekStart]: { ...structuredClone(prevWeek), weekStart, daySettings: week.daySettings, availability: week.availability, mode: week.mode },
       },
     }));
   }
@@ -361,7 +371,7 @@ export default function App() {
         ...prev,
         weeks: {
           ...prev.weeks,
-          [weekStart]: { ...emptyWeek(weekStart), daySettings: week.daySettings, availability: week.availability },
+          [weekStart]: { ...emptyWeek(weekStart), daySettings: week.daySettings, availability: week.availability, mode: week.mode },
         },
       }));
     }
@@ -442,7 +452,11 @@ export default function App() {
     () => new Set(highlightId ? studentPlacements(week, highlightId).map((p) => p.d) : []),
     [week, highlightId],
   );
-  const settingsSummary = [closedDayCount > 0 ? `휴원 ${closedDayCount}일` : '', sundayOpen ? '일요일 운영' : '']
+  const settingsSummary = [
+    weekMode(week, data.settings) === 'vacation' ? '방학 시간표' : '',
+    closedDayCount > 0 ? `휴원 ${closedDayCount}일` : '',
+    sundayOpen ? '일요일 운영' : '',
+  ]
     .filter(Boolean)
     .join(' · ');
   // 일요일을 닫으면 보이지 않는 탭에 머물지 않도록 월요일로 돌아간다
@@ -551,7 +565,7 @@ export default function App() {
           {prefViolations
             .map(
               (v) =>
-                `${DAY_LABELS[v.dayIndex]} ${['A', 'B', 'C'][v.blockIndex]}교시 ${v.studentName} → ${v.teacherName} (지정 강사 아님)`,
+                `${DAY_LABELS[v.dayIndex]} ${BLOCK_NAMES[v.blockIndex]}교시 ${v.studentName} → ${v.teacherName} (지정 강사 아님)`,
             )
             .join(' / ')}
         </div>
@@ -562,7 +576,7 @@ export default function App() {
           {conflictPeople(conflicts)
             .map(
               (c) =>
-                `${DAY_LABELS[c.dayIndex]} ${['A', 'B', 'C'][c.blockIndex]}교시 ${c.name}${
+                `${DAY_LABELS[c.dayIndex]} ${BLOCK_NAMES[c.blockIndex]}교시 ${c.name}${
                   c.type === 'student' ? ` (좌석 ${c.positions.join('·')})` : ` (그룹 ${c.positions.join('·')})`
                 }`,
             )
@@ -594,6 +608,7 @@ export default function App() {
             <DayGrid
               day={week.days[dayIndex]}
               times={times}
+              lunchAfter={lunchAfterBlock(week, data.settings)}
               closedNote={isDayClosed(week, dayIndex) ? (week.daySettings?.[dayIndex]?.note ?? '') : undefined}
               highlightId={highlightId}
               students={data.students}
@@ -650,8 +665,7 @@ export default function App() {
           </div>
           <WeekPrint
             week={week}
-            weekdayTimes={data.settings.weekdayTimes}
-            saturdayTimes={data.settings.saturdayTimes}
+            settings={data.settings}
             highlightId={highlightId}
             students={data.students}
             teachers={data.teachers}
@@ -677,8 +691,7 @@ export default function App() {
         </div>
         <WeekPrint
           week={week}
-          weekdayTimes={data.settings.weekdayTimes}
-          saturdayTimes={data.settings.saturdayTimes}
+          settings={data.settings}
           students={data.students}
           teachers={data.teachers}
           managers={data.managers}
@@ -725,7 +738,7 @@ export default function App() {
               <ul className="fill-list">
                 {fillResult.singles.map(({ dayIndex: d, blockIndex: b, teacher, student, subject, reason }) => (
                   <li key={`${d}-${b}-${student.id}`}>
-                    <b>{DAY_LABELS[d]} {['A', 'B', 'C'][b]}교시 · {teacher.name}</b> — {student.name}
+                    <b>{DAY_LABELS[d]} {BLOCK_NAMES[b]}교시 · {teacher.name}</b> — {student.name}
                     {subject && ` ${subject}`} · {reason}
                   </li>
                 ))}
@@ -757,6 +770,7 @@ export default function App() {
           students={data.students}
           teachers={data.teachers}
           onSetAvailability={setWeekAvailability}
+          onChangeMode={setWeekMode}
           onClearDay={clearDay}
           onClose={() => setWeekSettingsOpen(false)}
         />

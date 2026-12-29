@@ -15,6 +15,8 @@ function defaults(): TimetableData {
       academyName: '우리 학원',
       weekdayTimes: ['5:00~6:30', '6:35~8:05', '8:10~9:40'],
       saturdayTimes: ['12:00~1:30', '1:35~3:05', '3:10~4:40'],
+      vacationTimes: ['10:30~12:00', '1:00~2:30', '2:35~4:05', '4:10~5:40'],
+      scheduleMode: 'term',
       defaultManagerId: undefined,
     },
     weeks: {},

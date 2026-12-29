@@ -12,7 +12,10 @@ import {
   GROUPS_PER_BLOCK,
   SEATS_PER_GROUP,
   SUNDAY,
+  TERM_BLOCKS,
+  VACATION_BLOCKS,
 } from '../types';
+import type { ScheduleMode } from '../types';
 
 export function emptyBlock(): BlockBoard {
   return {
@@ -31,22 +34,53 @@ export function emptyWeek(weekStart: string): WeekBoard {
   return { weekStart, days: Array.from({ length: DAYS_PER_WEEK }, emptyDay) };
 }
 
-/** 예전 데이터(월~토 6일)라도 7일짜리 판이 되도록 채운다 */
+/** 예전 데이터(월~토 6일, A~C 3교시)라도 7일·4교시 판이 되도록 채운다 */
 export function normalizeWeek(week: WeekBoard): WeekBoard {
-  if (Array.isArray(week.days) && week.days.length >= DAYS_PER_WEEK) return week;
-  const days = [...(week.days ?? [])];
+  const daysOk = Array.isArray(week.days) && week.days.length >= DAYS_PER_WEEK;
+  const blocksOk = daysOk && week.days.every((day) => Array.isArray(day.blocks) && day.blocks.length >= BLOCKS_PER_DAY);
+  if (daysOk && blocksOk) return week;
+  const days = [...(week.days ?? [])].map((day) => {
+    const blocks = [...(day.blocks ?? [])];
+    while (blocks.length < BLOCKS_PER_DAY) blocks.push(emptyBlock());
+    return blocks.length === day.blocks?.length ? day : { ...day, blocks };
+  });
   while (days.length < DAYS_PER_WEEK) days.push(emptyDay());
   return { ...week, days };
 }
 
-/** 요일 기본 교시 시간 (토·일요일은 토요일 시간대) */
-export function defaultTimesFor(settings: Settings, dayIndex: number): string[] {
-  return dayIndex >= 5 ? settings.saturdayTimes : settings.weekdayTimes;
+/** 이 주의 시간표 종류 (주 설정 → 전체 기본값 → 학기) */
+export function weekMode(week: WeekBoard, settings: Settings): ScheduleMode {
+  return week.mode ?? settings.scheduleMode ?? 'term';
 }
 
-/** 이 주 이 요일의 실제 교시 시간 (운영 설정이 있으면 그것을 우선) */
+/** 이 주에 실제로 쓰는 교시 수 (학기 3, 방학 4) */
+export function blockCount(week: WeekBoard, settings: Settings): number {
+  return weekMode(week, settings) === 'vacation' ? VACATION_BLOCKS : TERM_BLOCKS;
+}
+
+/** 방학엔 A교시 뒤에 점심시간이 있다. 그 교시 번호(없으면 null) */
+export function lunchAfterBlock(week: WeekBoard, settings: Settings): number | null {
+  return weekMode(week, settings) === 'vacation' ? 0 : null;
+}
+
+/** 요일 기본 교시 시간. 학기: 평일/토·일 구분, 방학: 요일 구분 없이 방학 시간 */
+export function defaultTimesFor(settings: Settings, dayIndex: number, mode: ScheduleMode = 'term'): string[] {
+  if (mode === 'vacation') return padTimes(settings.vacationTimes ?? [], VACATION_BLOCKS);
+  return padTimes(dayIndex >= 5 ? settings.saturdayTimes : settings.weekdayTimes, TERM_BLOCKS);
+}
+
+function padTimes(times: string[], n: number): string[] {
+  const out = times.slice(0, n);
+  while (out.length < n) out.push('');
+  return out;
+}
+
+/** 이 주 이 요일의 실제 교시 시간 (운영 설정이 있으면 그것을 우선). 길이는 이 주의 교시 수 */
 export function timesFor(week: WeekBoard, settings: Settings, dayIndex: number): string[] {
-  return week.daySettings?.[dayIndex]?.times ?? defaultTimesFor(settings, dayIndex);
+  const n = blockCount(week, settings);
+  // 요일별 시간 변경은 교시 수가 같을 때만 유효하다 (학기 3교시 설정을 방학 4교시 주에 쓰지 않음)
+  const custom = week.daySettings?.[dayIndex]?.times;
+  return custom && custom.length === n ? custom : defaultTimesFor(settings, dayIndex, weekMode(week, settings));
 }
 
 /** 이 주 이 요일이 휴원인지. 일요일은 따로 '운영'으로 열지 않으면 휴원 */

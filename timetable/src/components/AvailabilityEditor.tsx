@@ -1,5 +1,6 @@
 import { Modal } from './Modal';
-import { BLOCKS_PER_DAY, BLOCK_NAMES, DAYS_PER_WEEK, DAY_LABELS, slotKey } from '../types';
+import { BLOCK_NAMES, DAYS_PER_WEEK, DAY_LABELS, TERM_BLOCKS, VACATION_BLOCKS, slotKey } from '../types';
+import type { ScheduleMode } from '../types';
 
 interface AvailabilityEditorProps {
   title: string;
@@ -7,6 +8,10 @@ interface AvailabilityEditorProps {
   value: string[];
   weekdayTimes: string[];
   saturdayTimes: string[];
+  /** 방학 교시 시간 (A~D) */
+  vacationTimes?: string[];
+  /** 학기면 A~C 3줄, 방학이면 A~D 4줄 */
+  mode?: ScheduleMode;
   onChange: (next: string[]) => void;
   onClose: () => void;
 }
@@ -17,10 +22,14 @@ export function AvailabilityEditor({
   value,
   weekdayTimes,
   saturdayTimes,
+  vacationTimes = [],
+  mode = 'term',
   onChange,
   onClose,
 }: AvailabilityEditorProps) {
   const set = new Set(value);
+  const nBlocks = mode === 'vacation' ? VACATION_BLOCKS : TERM_BLOCKS;
+  const rowTimes = mode === 'vacation' ? vacationTimes : weekdayTimes;
 
   function toggle(key: string) {
     const next = new Set(set);
@@ -30,7 +39,7 @@ export function AvailabilityEditor({
   }
 
   function toggleDay(d: number) {
-    const keys = Array.from({ length: BLOCKS_PER_DAY }, (_, b) => slotKey(d, b));
+    const keys = Array.from({ length: nBlocks }, (_, b) => slotKey(d, b));
     const allOn = keys.every((k) => set.has(k));
     const next = new Set(set);
     for (const k of keys) {
@@ -44,7 +53,7 @@ export function AvailabilityEditor({
     if (!on) return onChange([]);
     const all: string[] = [];
     for (let d = 0; d < DAYS_PER_WEEK; d++)
-      for (let b = 0; b < BLOCKS_PER_DAY; b++) all.push(slotKey(d, b));
+      for (let b = 0; b < nBlocks; b++) all.push(slotKey(d, b));
     onChange(all);
   }
 
@@ -74,11 +83,11 @@ export function AvailabilityEditor({
           </tr>
         </thead>
         <tbody>
-          {BLOCK_NAMES.map((name, b) => (
+          {BLOCK_NAMES.slice(0, nBlocks).map((name, b) => (
             <tr key={b}>
               <th className="avail-block">
                 {name}
-                <small>{weekdayTimes[b]}</small>
+                <small>{rowTimes[b]}</small>
               </th>
               {DAY_LABELS.map((_, d) => {
                 const key = slotKey(d, b);
@@ -100,7 +109,10 @@ export function AvailabilityEditor({
         </tbody>
       </table>
       <p className="hint">
-        토·일요일 시간대: A {saturdayTimes[0]} · B {saturdayTimes[1]} · C {saturdayTimes[2]}. 일요일은 운영 설정에서 연 주에만 배정됩니다.
+        {mode === 'vacation'
+          ? '방학 시간표(A~D) 기준입니다. A 뒤에 점심시간이 있습니다.'
+          : `토·일요일 시간대: A ${saturdayTimes[0]} · B ${saturdayTimes[1]} · C ${saturdayTimes[2]}.`}{' '}
+        일요일은 운영 설정에서 연 주에만 배정됩니다.
         요일 글자를 누르면 그 요일 전체가 선택/해제됩니다.
         여기는 <b>평소 기본값</b>이고, 특정 주만 다르면 시간표 화면의 [운영 설정]에서 그 주만 바꿀 수 있습니다.
       </p>

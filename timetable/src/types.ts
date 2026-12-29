@@ -12,12 +12,15 @@ export type DateStr = string;
 
 export const DAYS_PER_WEEK = 7; // 월~일 (일요일은 기본 휴원, 운영 설정에서 열 수 있음)
 export const SUNDAY = 6;
-export const BLOCKS_PER_DAY = 3; // A, B, C
+export const BLOCKS_PER_DAY = 4; // 판에 저장되는 최대 교시 수 (A~D). 학기는 앞 3개만, 방학은 4개 모두 사용
+export const TERM_BLOCKS = 3; // 학기: A·B·C
+export const VACATION_BLOCKS = 4; // 방학: A·B·C·D (A 뒤 점심시간)
+export type ScheduleMode = 'term' | 'vacation';
 export const SEATS_PER_BLOCK = 12;
 export const SEATS_PER_GROUP = 3;
 export const GROUPS_PER_BLOCK = SEATS_PER_BLOCK / SEATS_PER_GROUP; // 4
 
-export const BLOCK_NAMES = ['A', 'B', 'C'] as const;
+export const BLOCK_NAMES = ['A', 'B', 'C', 'D'] as const;
 
 /** 학생 한 명이 하루에 들을 수 있는 최대 수업(교시) 수 */
 export const MAX_SESSIONS_PER_DAY = 2;
@@ -155,6 +158,8 @@ export interface WeekBoard {
   days: DayBoard[]; // 길이 DAYS_PER_WEEK (0=월 … 6=일)
   /** 요일 번호(0=월 … 5=토) → 이 주만의 운영 설정 */
   daySettings?: Record<number, DaySetting>;
+  /** 이번 주 시간표 종류 (없으면 settings.scheduleMode). 방학이면 D교시까지 사용 */
+  mode?: ScheduleMode;
   /** 이번 주만 다른 가능 시간 (강사·학생 id → '요일-교시' 키 목록). 없으면 명단의 기본 가능 시간 사용 */
   availability?: Record<ID, string[]>;
 }
@@ -165,6 +170,10 @@ export interface Settings {
   weekdayTimes: string[]; // 길이 3, 예: '5:00~6:30'
   /** 토요일 교시 시간 라벨 */
   saturdayTimes: string[];
+  /** 방학 교시 시간 라벨 (길이 4, A·B·C·D). 방학엔 요일 구분 없이 이 시간을 쓴다 */
+  vacationTimes: string[];
+  /** 기본 시간표 종류. 주별로는 WeekBoard.mode로 바꿀 수 있다 */
+  scheduleMode?: ScheduleMode;
   /** 새 배정 때 기본으로 채울 관리 담당 */
   defaultManagerId?: ID;
 }

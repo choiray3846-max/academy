@@ -1,6 +1,5 @@
 import type { Settings, TimetableData, WeekBoard } from '../types';
 import {
-  BLOCKS_PER_DAY,
   BLOCK_NAMES,
   DAY_LABELS,
   GROUPS_PER_BLOCK,
@@ -8,7 +7,7 @@ import {
   SEATS_PER_BLOCK,
 } from '../types';
 import { addDays, fromDateStr } from './date';
-import { isDayClosed, shownDays } from './board';
+import { blockCount, isDayClosed, shownDays, timesFor } from './board';
 
 /**
  * 주간 시간표를 엑셀(.xlsx)로 내보낸다.
@@ -47,6 +46,7 @@ export async function exportWeekToExcel(
   const teacherById = new Map(data.teachers.map((t) => [t.id, t]));
   const managerById = new Map(data.managers.map((m) => [m.id, m]));
   const days = shownDays(week); // 일요일은 운영하는 주에만 포함
+  const nBlocks = blockCount(week, settings); // 학기 3 / 방학 4
 
   // 열 너비
   for (let i = 0; i < days.length; i++) {
@@ -61,7 +61,7 @@ export async function exportWeekToExcel(
     const base = i * STRIDE + 1;
     const date = fromDateStr(addDays(week.weekStart, d));
     const ds = week.daySettings?.[d];
-    const times = ds?.times ?? (d >= 5 ? settings.saturdayTimes : settings.weekdayTimes);
+    const times = timesFor(week, settings, d);
     const closed = isDayClosed(week, d);
 
     // 1행: 날짜 제목 — 교시 열은 따로 두고 T~좌석 열 위에만 병합
@@ -104,7 +104,7 @@ export async function exportWeekToExcel(
     });
 
     // 교시별 좌석
-    for (let b = 0; b < BLOCKS_PER_DAY; b++) {
+    for (let b = 0; b < nBlocks; b++) {
       const startRow = 3 + b * SEATS_PER_BLOCK;
       const block = week.days[d].blocks[b];
 
@@ -163,7 +163,7 @@ export async function exportWeekToExcel(
    * 구분선 정리: 교시(A/B/C) 사이는 굵은 선, 좌석 3개 그룹 사이는 중간 선,
    * 요일 표의 좌우와 맨 아래는 중간 선으로 둘러서 분할이 또렷하게 보이게 한다.
    */
-  const lastRow = 2 + BLOCKS_PER_DAY * SEATS_PER_BLOCK;
+  const lastRow = 2 + nBlocks * SEATS_PER_BLOCK;
   for (let i = 0; i < days.length; i++) {
     const base = i * STRIDE + 1;
     for (let row = 2; row <= lastRow; row++) {
